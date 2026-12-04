@@ -88,6 +88,7 @@ lantern threads --sender-id 42 --min-matches 10 --has-patch  # 42 wrote 10+ mess
 lantern search --q-body deadlock --participant-id 42   # no query needed: any of q, --q-subject, --q-body
 lantern threads --participant-role committer --exclude-participant-role committer  # a committer posted / none did (search too; --sender-role for the message itself)
 lantern messages commitfest '<message-id>'     # commitfest patches attached to its thread
+lantern messages builds '<message-id>'        # hackorum CI builds of its thread, newest first (image digest, tests)
 lantern search vacuum --cf-status needs_review # threads whose patch is in that commitfest status
 lantern commitfests                     # commitfests, newest first
 lantern commitfests patches 52 --status ready_for_committer

@@ -237,6 +237,7 @@ func newMessagesCmd() *cobra.Command {
 		newMessagesThreadCmd(),
 		newMessagesCommitsCmd(),
 		newMessagesCommitfestCmd(),
+		newMessagesBuildsCmd(),
 		newMessagesRefsCmd(),
 	)
 	return cmd
@@ -355,4 +356,60 @@ func newMessagesCommitfestCmd() *cobra.Command {
 			})
 		},
 	}
+}
+
+func newMessagesBuildsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "builds <message-id>",
+		Short: "Show the hackorum CI builds of a message's thread, newest first",
+		Long: `Show the hackorum CI builds (cassert-enabled debug builds) for every patch
+message in a message's thread, newest first. IMAGE is the immutable digest of
+exactly that patchset; --json also carries the moving per-thread image_tag.
+Failed test names are listed under failing builds.`,
+		Args: requireArg("a message id"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			path := messagePath(args[0], "/builds")
+			return getRender(cmd, path, nil, func(resp api.MessageBuildsResponse) {
+				if len(resp.Data) == 0 {
+					output.EmptyNote("no hackorum builds for this thread")
+					return
+				}
+				rows := make([][]string, 0, len(resp.Data))
+				for _, b := range resp.Data {
+					rows = append(rows, []string{
+						output.Truncate(b.BranchName, 48), b.ApplyStatus, output.OrDash(b.CIStatus),
+						buildTests(b), buildSuperseded(b), output.OrDash(b.Image),
+					})
+				}
+				output.Table(os.Stdout, []string{"BRANCH", "APPLY", "CI", "TESTS", "SUPERSEDED", "IMAGE"}, rows)
+				for _, b := range resp.Data {
+					if len(b.FailedTests) == 0 {
+						continue
+					}
+					fmt.Fprintf(os.Stdout, "\n%s failed:\n", b.BranchName)
+					for _, t := range b.FailedTests {
+						fmt.Fprintf(os.Stdout, "  - %s\n", t)
+					}
+				}
+			})
+		},
+	}
+}
+
+// buildTests renders "total" or "total (n failed)"; "-" when no run reported.
+func buildTests(b api.Build) string {
+	if b.TestsTotal == nil {
+		return "-"
+	}
+	if n := len(b.FailedTests); n > 0 {
+		return fmt.Sprintf("%d (%d failed)", *b.TestsTotal, n)
+	}
+	return strconv.Itoa(*b.TestsTotal)
+}
+
+func buildSuperseded(b api.Build) string {
+	if b.Superseded {
+		return "yes"
+	}
+	return "-"
 }
