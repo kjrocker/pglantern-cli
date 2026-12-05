@@ -60,7 +60,9 @@ func newLoginCmd() *cobra.Command {
 				return fmt.Errorf("key rejected by %s: %w", host, err)
 			}
 
-			if err := config.Save(config.Config{Host: host, APIKey: key}); err != nil {
+			// cfg was loaded above: keep fields login doesn't own (hackorum_token).
+			cfg.Host, cfg.APIKey = host, key
+			if err := config.Save(cfg); err != nil {
 				return err
 			}
 			path, _ := config.Path()

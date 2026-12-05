@@ -88,7 +88,8 @@ lantern threads --sender-id 42 --min-matches 10 --has-patch  # 42 wrote 10+ mess
 lantern search --q-body deadlock --participant-id 42   # no query needed: any of q, --q-subject, --q-body
 lantern threads --participant-role committer --exclude-participant-role committer  # a committer posted / none did (search too; --sender-role for the message itself)
 lantern messages commitfest '<message-id>'     # commitfest patches attached to its thread
-lantern messages builds '<message-id>'        # hackorum CI builds of its thread, newest first (image digest, tests)
+lantern messages builds '<message-id>'        # hackorum CI of its thread, newest first: verdict, tests, pinned image (live from hackorum.dev)
+lantern messages builds '<message-id>' --no-live   # just the thread's hackorum branches and image tag, no hackorum.dev call
 lantern search vacuum --cf-status needs_review # threads whose patch is in that commitfest status
 lantern commitfests                     # commitfests, newest first
 lantern commitfests patches 52 --status ready_for_committer
@@ -154,6 +155,19 @@ For anything the CLI doesn't wrap, there's an escape hatch:
 ```sh
 lantern api /search --param q=vacuum --param limit=5
 ```
+
+### Hackorum CI status
+
+pgLantern links each patch mail to its [hackorum](https://hackorum.dev) branch;
+it does not mirror hackorum's CI results. `lantern messages builds` takes the
+linkage from pgLantern and fetches the live verdict, tests and image digest
+straight from hackorum.dev's public API, one request per hackorum topic. To use
+your own hackorum token (higher hackorum rate limits), set `HACKORUM_TOKEN` or
+add `"hackorum_token"` to `~/.config/lantern/config.json`. The token is sent
+only to hackorum.dev. If hackorum.dev is unreachable the command prints the
+linkage with a note on stderr and still exits 0; `--no-live` skips it
+entirely. `--json` adds a `hackorum` key to each row with hackorum's branch
+object, or `null`.
 
 ## Watches
 

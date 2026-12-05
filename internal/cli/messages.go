@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -8,6 +9,8 @@ import (
 	"strings"
 
 	"git.kehvyn.dev/kevin/pglantern-cli/internal/api"
+	"git.kehvyn.dev/kevin/pglantern-cli/internal/config"
+	"git.kehvyn.dev/kevin/pglantern-cli/internal/hackorum"
 	"git.kehvyn.dev/kevin/pglantern-cli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -359,57 +362,213 @@ func newMessagesCommitfestCmd() *cobra.Command {
 }
 
 func newMessagesBuildsCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "builds <message-id>",
 		Short: "Show the hackorum CI builds of a message's thread, newest first",
-		Long: `Show the hackorum CI builds (cassert-enabled debug builds) for every patch
-message in a message's thread, newest first. IMAGE is the immutable digest of
-exactly that patchset; --json also carries the moving per-thread image_tag.
-Failed test names are listed under failing builds.`,
+		Long: `Show the hackorum branch of every patch message in a message's thread, newest
+first, with live CI status fetched from hackorum.dev: apply result, CI verdict,
+test counts and the image pinned to exactly that patchset (falling back to the
+thread's moving tag). Failed test names are listed under failing builds.
+
+pgLantern stores only the linkage; the live status comes straight from
+hackorum.dev's public API, one request per hackorum topic. Set HACKORUM_TOKEN
+(or "hackorum_token" in the config file) to send your own hackorum token. If
+hackorum.dev is unreachable the linkage is printed with a note on stderr.
+--no-live skips hackorum.dev entirely. --json adds a "hackorum" key to each row
+holding hackorum's branch object, or null.`,
 		Args: requireArg("a message id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := messagePath(args[0], "/builds")
-			return getRender(cmd, path, nil, func(resp api.MessageBuildsResponse) {
-				if len(resp.Data) == 0 {
-					output.EmptyNote("no hackorum builds for this thread")
-					return
+			client, err := clientFrom(cmd)
+			if err != nil {
+				return err
+			}
+			body, err := client.Get(messagePath(args[0], "/builds"), nil)
+			if err != nil {
+				return err
+			}
+			jsonMode, _ := cmd.Flags().GetBool("json")
+			noLive, _ := cmd.Flags().GetBool("no-live")
+			if jsonMode && noLive {
+				return output.JSON(os.Stdout, body)
+			}
+			var resp api.MessageBuildsResponse
+			if err := json.Unmarshal(body, &resp); err != nil {
+				return fmt.Errorf("decoding response: %w", err)
+			}
+			if len(resp.Data) == 0 && !jsonMode {
+				output.EmptyNote("no hackorum builds for this thread")
+				return nil
+			}
+
+			var live map[int]hackorum.Branch
+			if !noLive && len(resp.Data) > 0 {
+				live, err = fetchLiveBuilds(resp.Data)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "# hackorum.dev live status unavailable (%v); showing linkage only\n", err)
 				}
-				rows := make([][]string, 0, len(resp.Data))
-				for _, b := range resp.Data {
-					rows = append(rows, []string{
-						output.Truncate(b.BranchName, 48), b.ApplyStatus, output.OrDash(b.CIStatus),
-						buildTests(b), buildSuperseded(b), output.OrDash(b.Image),
-					})
-				}
-				output.Table(os.Stdout, []string{"BRANCH", "APPLY", "CI", "TESTS", "SUPERSEDED", "IMAGE"}, rows)
-				for _, b := range resp.Data {
-					if len(b.FailedTests) == 0 {
-						continue
-					}
-					fmt.Fprintf(os.Stdout, "\n%s failed:\n", b.BranchName)
-					for _, t := range b.FailedTests {
-						fmt.Fprintf(os.Stdout, "  - %s\n", t)
-					}
-				}
-			})
+			}
+			if jsonMode {
+				return buildsJSON(body, live)
+			}
+			if live == nil {
+				renderBuildLinkage(resp.Data)
+			} else {
+				renderLiveBuilds(resp.Data, live)
+			}
+			for _, u := range buildTopicURLs(resp.Data) {
+				fmt.Fprintf(os.Stderr, "# CI page: %s\n", u)
+			}
+			return nil
 		},
 	}
+	cmd.Flags().Bool("no-live", false, "print pgLantern's linkage only; don't call hackorum.dev")
+	return cmd
+}
+
+// hackorumBaseURL is a variable so tests can point it at a stub server.
+var hackorumBaseURL = hackorum.DefaultBaseURL
+
+// hackorumToken resolves the user's own hackorum token: $HACKORUM_TOKEN, then
+// the config file. Empty means anonymous.
+func hackorumToken() string {
+	if t := os.Getenv("HACKORUM_TOKEN"); t != "" {
+		return t
+	}
+	cfg, _ := config.Load()
+	return cfg.HackorumToken
+}
+
+// fetchLiveBuilds lists each distinct hackorum topic once, sequentially, and
+// returns its branches keyed by branch id.
+func fetchLiveBuilds(builds []api.Build) (map[int]hackorum.Branch, error) {
+	hc := hackorum.New(hackorumBaseURL, hackorumToken(), "lantern/"+version)
+	live := map[int]hackorum.Branch{}
+	seen := map[int]bool{}
+	for _, b := range builds {
+		if seen[b.TopicID] {
+			continue
+		}
+		seen[b.TopicID] = true
+		branches, err := hc.TopicBranches(b.TopicID)
+		if err != nil {
+			return nil, err
+		}
+		for id, br := range branches {
+			live[id] = br
+		}
+	}
+	return live, nil
+}
+
+// buildsJSON re-emits pgLantern's rows, each with a "hackorum" key holding
+// hackorum's branch object as sent, or null (no live data, or not found).
+func buildsJSON(body []byte, live map[int]hackorum.Branch) error {
+	var resp struct {
+		Data []map[string]json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return fmt.Errorf("decoding response: %w", err)
+	}
+	for _, row := range resp.Data {
+		var id int
+		_ = json.Unmarshal(row["id"], &id)
+		row["hackorum"] = json.RawMessage("null")
+		if br, ok := live[id]; ok {
+			row["hackorum"] = br.Raw
+		}
+	}
+	if resp.Data == nil {
+		resp.Data = []map[string]json.RawMessage{}
+	}
+	out, err := json.Marshal(resp)
+	if err != nil {
+		return err
+	}
+	return output.JSON(os.Stdout, out)
+}
+
+func renderBuildLinkage(builds []api.Build) {
+	rows := make([][]string, 0, len(builds))
+	for _, b := range builds {
+		rows = append(rows, []string{
+			output.Truncate(b.BranchName, 48), output.Truncate(b.PatchMessageID, 60), b.ImageTag,
+		})
+	}
+	output.Table(os.Stdout, []string{"BRANCH", "PATCH MESSAGE", "IMAGE TAG"}, rows)
+}
+
+func renderLiveBuilds(builds []api.Build, live map[int]hackorum.Branch) {
+	rows := make([][]string, 0, len(builds))
+	for _, b := range builds {
+		br, ok := live[b.ID]
+		if !ok {
+			rows = append(rows, []string{output.Truncate(b.BranchName, 48), "-", "-", "-", b.ImageTag})
+			continue
+		}
+		rows = append(rows, []string{
+			output.Truncate(b.BranchName, 48), buildApply(br), output.OrDash(br.CIStatus),
+			buildTests(br), buildImage(b, br),
+		})
+	}
+	output.Table(os.Stdout, []string{"BRANCH", "APPLY", "CI", "TESTS", "IMAGE"}, rows)
+	for _, b := range builds {
+		br, ok := live[b.ID]
+		if !ok || br.LatestRun == nil || len(br.LatestRun.FailedTests) == 0 {
+			continue
+		}
+		fmt.Fprintf(os.Stdout, "\n%s failed:\n", b.BranchName)
+		for _, t := range br.LatestRun.FailedTests {
+			fmt.Fprintf(os.Stdout, "  - %s\n", t)
+		}
+	}
+}
+
+// buildApply renders the apply result, with the failure stage when it failed
+// and a superseded marker.
+func buildApply(br hackorum.Branch) string {
+	s := br.Status
+	if s == "" {
+		s = "-"
+	}
+	if br.FailureStage != nil && *br.FailureStage != "" {
+		s += " (" + *br.FailureStage + ")"
+	}
+	if br.Superseded {
+		s += ", superseded"
+	}
+	return s
 }
 
 // buildTests renders "total" or "total (n failed)"; "-" when no run reported.
-func buildTests(b api.Build) string {
-	if b.TestsTotal == nil {
+func buildTests(br hackorum.Branch) string {
+	r := br.LatestRun
+	if r == nil || r.TestsTotal == nil {
 		return "-"
 	}
-	if n := len(b.FailedTests); n > 0 {
-		return fmt.Sprintf("%d (%d failed)", *b.TestsTotal, n)
+	if n := len(r.FailedTests); n > 0 {
+		return fmt.Sprintf("%d (%d failed)", *r.TestsTotal, n)
 	}
-	return strconv.Itoa(*b.TestsTotal)
+	return strconv.Itoa(*r.TestsTotal)
 }
 
-func buildSuperseded(b api.Build) string {
-	if b.Superseded {
-		return "yes"
+// buildImage is the digest pinned to exactly this patchset, else the thread's
+// moving tag.
+func buildImage(b api.Build, br hackorum.Branch) string {
+	if r := br.LatestRun; r != nil && r.ImagePullRef != nil && *r.ImagePullRef != "" {
+		return *r.ImagePullRef
 	}
-	return "-"
+	return b.ImageTag
+}
+
+// buildTopicURLs is each distinct hackorum CI page, in row order.
+func buildTopicURLs(builds []api.Build) []string {
+	var urls []string
+	seen := map[string]bool{}
+	for _, b := range builds {
+		if !seen[b.HackorumURL] {
+			seen[b.HackorumURL] = true
+			urls = append(urls, b.HackorumURL)
+		}
+	}
+	return urls
 }

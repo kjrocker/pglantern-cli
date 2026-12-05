@@ -380,27 +380,18 @@ type CfPatch struct {
 	Commits []CommitSummary `json:"commits"`
 }
 
-// Build is one hackorum CI branch for a patch message in a thread: a
-// cassert-enabled debug build. Image is the immutable digest (exactly this
-// patchset); ImageTag moves to the newest patchset of the thread.
+// Build links one patch message in a thread to its hackorum branch. pgLantern
+// stores only this linkage; live CI status comes from APIURL on hackorum.dev.
+// ImageTag is the thread's moving tag (latest build, once CI has run).
 type Build struct {
-	ID              int      `json:"id"`
-	PatchMessageID  string   `json:"patch_message_id"`
-	BranchName      string   `json:"branch_name"`
-	ApplyStatus     string   `json:"apply_status"`
-	FailureStage    *string  `json:"failure_stage"`
-	State           *string  `json:"state"`
-	Superseded      bool     `json:"superseded"`
-	PgMajor         *int     `json:"pg_major"`
-	CIStatus        *string  `json:"ci_status"`
-	TestsTotal      *int     `json:"tests_total"`
-	FailedTests     []string `json:"failed_tests"`
-	CompletedAt     *string  `json:"completed_at"`
-	Image           *string  `json:"image"`
-	ImageTag        *string  `json:"image_tag"`
-	GithubBranchURL string   `json:"github_branch_url"`
-	CIRunURL        *string  `json:"ci_run_url"`
-	HackorumURL     string   `json:"hackorum_url"`
+	ID              int    `json:"id"`
+	PatchMessageID  string `json:"patch_message_id"`
+	BranchName      string `json:"branch_name"`
+	TopicID         int    `json:"topic_id"`
+	ImageTag        string `json:"image_tag"`
+	HackorumURL     string `json:"hackorum_url"`
+	GithubBranchURL string `json:"github_branch_url"`
+	APIURL          string `json:"api_url"`
 }
 
 // MessageBuildsResponse is /messages/:id/builds (no pagination).

@@ -1,5 +1,6 @@
-// Package config persists the CLI's host and API key under the user config
-// directory (~/.config/lantern/config.json on Linux).
+// Package config persists the CLI's host and API key — plus an optional
+// hackorum.dev token for live CI status — under the user config directory
+// (~/.config/lantern/config.json on Linux).
 package config
 
 import (
@@ -13,6 +14,9 @@ import (
 type Config struct {
 	Host   string `json:"host,omitempty"`
 	APIKey string `json:"api_key,omitempty"`
+	// HackorumToken is the user's own hackorum.dev API token, sent only to
+	// hackorum.dev (never to pgLantern). Hand-edited; $HACKORUM_TOKEN wins.
+	HackorumToken string `json:"hackorum_token,omitempty"`
 }
 
 // Path returns the config file location without creating anything.
