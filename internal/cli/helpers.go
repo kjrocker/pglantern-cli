@@ -404,6 +404,16 @@ func getRender[T any](cmd *cobra.Command, path string, q url.Values, render func
 	return nil
 }
 
+// getBody fetches one JSON endpoint and returns the raw body, for commands
+// that post-process it (merge in other data) instead of rendering it as is.
+func getBody(cmd *cobra.Command, path string, q url.Values) ([]byte, error) {
+	client, err := clientFrom(cmd)
+	if err != nil {
+		return nil, err
+	}
+	return client.Get(path, q)
+}
+
 // getRaw fetches a non-JSON endpoint and copies the body to stdout byte for
 // byte — no decoding, no trailing newline added — so it pipes cleanly into
 // diff/patch/git apply. --json has no meaning for these and is ignored.

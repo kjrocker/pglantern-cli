@@ -378,11 +378,8 @@ hackorum.dev is unreachable the linkage is printed with a note on stderr.
 holding hackorum's branch object, or null.`,
 		Args: requireArg("a message id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			client, err := clientFrom(cmd)
-			if err != nil {
-				return err
-			}
-			body, err := client.Get(messagePath(args[0], "/builds"), nil)
+			path := messagePath(args[0], "/builds")
+			body, err := getBody(cmd, path, nil)
 			if err != nil {
 				return err
 			}
