@@ -42,6 +42,14 @@ func (e *Error) Error() string {
 	if p := e.detailParams(); p != "" && !strings.Contains(msg, p) {
 		msg += " (parameter: " + p + ")"
 	}
+	if e.Code == "path_not_found" {
+		var d struct {
+			Paths []string `json:"paths"`
+		}
+		if json.Unmarshal(e.Details, &d) == nil && len(d.Paths) > 0 {
+			msg += "\npaths in this patch:\n  " + strings.Join(d.Paths, "\n  ")
+		}
+	}
 	return msg
 }
 

@@ -98,6 +98,9 @@ lantern commitfests open 52             # jump to the commitfest app page (--pat
 lantern attachments --sort size         # biggest first; also --sort date
 lantern attachments patch 1234          # parsed patch summary
 lantern attachments raw 1234 > a.patch  # the patch text itself (patches only)
+lantern attachments raw 1234 --path src/a.c  # just one file's diff
+lantern attachments grep 1234 'pattern' -i -C 2 --path src/  # grep one patch
+lantern messages patch-grep '<msgid>' 'pattern' --version 3  # grep a thread's patches
 lantern commits --q "shared_buffers" --path src/backend/access/ --major 16
 lantern commits --sort authored --dir asc      # oldest author date first
 lantern commits get <sha>               # full 40-hex sha

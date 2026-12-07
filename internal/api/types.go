@@ -392,6 +392,60 @@ type Build struct {
 	HackorumURL     string `json:"hackorum_url"`
 	GithubBranchURL string `json:"github_branch_url"`
 	APIURL          string `json:"api_url"`
+	FetchCommand    string `json:"fetch_command"`
+}
+
+// GrepMatch is one regex hit inside a patch. Path, HunkHeader, OldLine,
+// NewLine and Sign are null for commit-message and patch-header lines.
+type GrepMatch struct {
+	Path       *string  `json:"path"`
+	HunkHeader *string  `json:"hunk_header"`
+	OldLine    *int     `json:"old_line"`
+	NewLine    *int     `json:"new_line"`
+	Sign       *string  `json:"sign"`
+	Text       string   `json:"text"`
+	Before     []string `json:"before"`
+	After      []string `json:"after"`
+}
+
+// AttachmentGrepResponse is /attachments/:id/grep.
+type AttachmentGrepResponse struct {
+	Data struct {
+		AttachmentID int         `json:"attachment_id"`
+		Matches      []GrepMatch `json:"matches"`
+	} `json:"data"`
+	Meta struct {
+		MatchCount int  `json:"match_count"`
+		Truncated  bool `json:"truncated"`
+	} `json:"meta"`
+}
+
+// PatchGrepPatch is one patch of a series with its matches.
+type PatchGrepPatch struct {
+	AttachmentID int         `json:"attachment_id"`
+	Filename     string      `json:"filename"`
+	SeriesSeq    *int        `json:"series_seq"`
+	MessageID    string      `json:"message_id"`
+	SentAt       string      `json:"sent_at"`
+	Matches      []GrepMatch `json:"matches"`
+}
+
+// PatchGrepVersion groups the matching patches of one series version.
+type PatchGrepVersion struct {
+	SeriesVersion *int             `json:"series_version"`
+	Patches       []PatchGrepPatch `json:"patches"`
+}
+
+// PatchGrepResponse is /messages/:id/patches/grep.
+type PatchGrepResponse struct {
+	Data []PatchGrepVersion `json:"data"`
+	Meta struct {
+		ScannedPatches      int    `json:"scanned_patches"`
+		SkippedPatches      int    `json:"skipped_patches"`
+		ScannedBytes        int64  `json:"scanned_bytes"`
+		OldestScannedSentAt string `json:"oldest_scanned_sent_at"`
+		Truncated           bool   `json:"truncated"`
+	} `json:"meta"`
 }
 
 // MessageBuildsResponse is /messages/:id/builds (no pagination).

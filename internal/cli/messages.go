@@ -241,6 +241,7 @@ func newMessagesCmd() *cobra.Command {
 		newMessagesCommitsCmd(),
 		newMessagesCommitfestCmd(),
 		newMessagesBuildsCmd(),
+		newMessagesPatchGrepCmd(),
 		newMessagesRefsCmd(),
 	)
 	return cmd
@@ -489,9 +490,10 @@ func renderBuildLinkage(builds []api.Build) {
 	for _, b := range builds {
 		rows = append(rows, []string{
 			output.Truncate(b.BranchName, 48), output.Truncate(b.PatchMessageID, 60), b.ImageTag,
+			dashIfEmpty(b.FetchCommand),
 		})
 	}
-	output.Table(os.Stdout, []string{"BRANCH", "PATCH MESSAGE", "IMAGE TAG"}, rows)
+	output.Table(os.Stdout, []string{"BRANCH", "PATCH MESSAGE", "IMAGE TAG", "FETCH"}, rows)
 }
 
 func renderLiveBuilds(builds []api.Build, live map[int]hackorum.Branch) {
@@ -499,15 +501,15 @@ func renderLiveBuilds(builds []api.Build, live map[int]hackorum.Branch) {
 	for _, b := range builds {
 		br, ok := live[b.ID]
 		if !ok {
-			rows = append(rows, []string{output.Truncate(b.BranchName, 48), "-", "-", "-", b.ImageTag})
+			rows = append(rows, []string{output.Truncate(b.BranchName, 48), "-", "-", "-", b.ImageTag, dashIfEmpty(b.FetchCommand)})
 			continue
 		}
 		rows = append(rows, []string{
 			output.Truncate(b.BranchName, 48), buildApply(br), output.OrDash(br.CIStatus),
-			buildTests(br), buildImage(b, br),
+			buildTests(br), buildImage(b, br), dashIfEmpty(b.FetchCommand),
 		})
 	}
-	output.Table(os.Stdout, []string{"BRANCH", "APPLY", "CI", "TESTS", "IMAGE"}, rows)
+	output.Table(os.Stdout, []string{"BRANCH", "APPLY", "CI", "TESTS", "IMAGE", "FETCH"}, rows)
 	for _, b := range builds {
 		br, ok := live[b.ID]
 		if !ok || br.LatestRun == nil || len(br.LatestRun.FailedTests) == 0 {

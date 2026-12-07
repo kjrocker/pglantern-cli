@@ -129,6 +129,9 @@ Start from whichever entity the question is about:
 | **The discussion behind a commit**         | `lantern commits thread <sha>`                                  |
 | Attachments / parsed patch summary         | `lantern attachments`, `lantern attachments patch 1234`         |
 | A patch's text, as posted                  | `lantern attachments raw 1234 > v7-0001.patch`                  |
+| One file of a patch                        | `lantern attachments raw 1234 --path src/backend/access/heap/heapam.c` |
+| Regex-search one patch                     | `lantern attachments grep 1234 'heap_insert' -i -C 2`           |
+| Regex-search a thread's patches            | `lantern messages patch-grep '<id>' 'pattern' --version 3`      |
 | Majors and releases                        | `lantern versions`                                              |
 | GUC catalog / what changed                 | `lantern versions gucs 17 --changed-since 16`                   |
 | Docs table of contents                     | `lantern versions docs 17`                                      |

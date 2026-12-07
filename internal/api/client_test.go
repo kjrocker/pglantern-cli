@@ -325,3 +325,10 @@ func TestClientGetTextErrorEnvelope(t *testing.T) {
 		t.Fatalf("want not_found *Error, got %T: %v", err, err)
 	}
 }
+
+func TestErrorListsPathsForPathNotFound(t *testing.T) {
+	e := DecodeError(404, []byte(`{"error":{"code":"path_not_found","message":"no such path","details":{"paths":["a.c","b.c"]}}}`))
+	if got := e.Error(); !strings.Contains(got, "no such path") || !strings.Contains(got, "  a.c\n  b.c") {
+		t.Errorf("Error() = %q", got)
+	}
+}
