@@ -23,7 +23,7 @@ func newAttachmentsGrepCmd() *cobra.Command {
 		Use:   "grep <id> <pattern>",
 		Short: "Regex-search one patch attachment, grep-style",
 		Long: "Search a patch attachment's lines with a regular expression (max 256\n" +
-			"characters). Output is path:line:sign text with context lines; --json\n" +
+			"characters). Output is path:line:diff-line with context lines; --json\n" +
 			"prints the API response.\n\n" +
 			"  lantern attachments grep 1234 'heap_insert\\('\n" +
 			"  lantern attachments grep 1234 -i todo --path src/backend/ -C 0",
@@ -136,8 +136,9 @@ func versionLabel(v *int) string {
 	return fmt.Sprint(*v)
 }
 
-// renderGrepMatches prints matches grep-style: `path:line:sign text`, with
-// context lines as `path-  text` and a `--` between matches. A hunk header is
+// renderGrepMatches prints matches grep-style: `path:line:text`, with context
+// lines as `path-text` and a `--` between matches. Text is the raw diff line,
+// so it already starts with its +/-/space sign. A hunk header is
 // printed once each time it changes. Lines outside any file (commit message,
 // patch header) have no path or line and print as `(header):text`.
 func renderGrepMatches(w *os.File, matches []api.GrepMatch) {
@@ -155,21 +156,18 @@ func renderGrepMatches(w *os.File, matches []api.GrepMatch) {
 			fmt.Fprintf(w, "%s:%s\n", path, lastHunk)
 		}
 		for _, l := range m.Before {
-			fmt.Fprintf(w, "%s-  %s\n", path, l)
+			fmt.Fprintf(w, "%s-%s\n", path, l)
 		}
-		loc, sign := "", ""
+		loc := ""
 		switch {
 		case m.NewLine != nil:
 			loc = fmt.Sprint(*m.NewLine)
 		case m.OldLine != nil:
 			loc = fmt.Sprint(*m.OldLine)
 		}
-		if m.Sign != nil {
-			sign = *m.Sign
-		}
-		fmt.Fprintf(w, "%s:%s:%s%s\n", path, loc, sign, m.Text)
+		fmt.Fprintf(w, "%s:%s:%s\n", path, loc, m.Text)
 		for _, l := range m.After {
-			fmt.Fprintf(w, "%s-  %s\n", path, l)
+			fmt.Fprintf(w, "%s-%s\n", path, l)
 		}
 	}
 }

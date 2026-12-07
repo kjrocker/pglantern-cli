@@ -6,7 +6,7 @@ import (
 )
 
 const attGrepBody = `{"data":{"attachment_id":1234,"matches":[
- {"path":"src/x.c","hunk_header":"@@ -1,3 +1,4 @@ fn","old_line":null,"new_line":13,"sign":"+","text":"foo();","before":["a"],"after":["b"]},
+ {"path":"src/x.c","hunk_header":"@@ -1,3 +1,4 @@ fn","old_line":null,"new_line":13,"sign":"+","text":"+foo();","before":[" a"],"after":[" b"]},
  {"path":null,"hunk_header":null,"old_line":null,"new_line":null,"sign":null,"text":"Subject: foo","before":[],"after":[]}]},
  "meta":{"match_count":2,"truncated":true}}`
 
@@ -25,7 +25,7 @@ func TestAttachmentsGrep(t *testing.T) {
 			t.Errorf("query %q missing %q", query, want)
 		}
 	}
-	for _, want := range []string{"src/x.c:@@ -1,3 +1,4 @@ fn", "src/x.c-  a", "src/x.c:13:+foo();", "src/x.c-  b", "(header)::Subject: foo"} {
+	for _, want := range []string{"src/x.c:@@ -1,3 +1,4 @@ fn", "src/x.c- a", "src/x.c:13:+foo();", "src/x.c- b", "(header)::Subject: foo"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q:\n%s", want, out)
 		}
@@ -59,7 +59,7 @@ func TestAttachmentsRawPath(t *testing.T) {
 
 const patchGrepBody = `{"data":[{"series_version":2,"patches":[{"attachment_id":9,"filename":"v2-0001-foo.patch",
  "series_seq":1,"message_id":"<m@x>","sent_at":"2024-01-02T03:04:05Z","matches":[
- {"path":"a.c","hunk_header":null,"old_line":5,"new_line":null,"sign":"-","text":"gone","before":[],"after":[]}]}]},
+ {"path":"a.c","hunk_header":null,"old_line":5,"new_line":null,"sign":"-","text":"-gone","before":[],"after":[]}]}]},
  {"series_version":null,"patches":[]}],
  "meta":{"scanned_patches":10,"skipped_patches":3,"scanned_bytes":2048,"oldest_scanned_sent_at":"2023-12-01T00:00:00Z","truncated":false}}`
 
