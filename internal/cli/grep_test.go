@@ -101,3 +101,11 @@ func TestMessagesBuildsShowsFetchCommand(t *testing.T) {
 		t.Errorf("output:\n%s", out)
 	}
 }
+
+func TestAttachmentsGrepHunkHeaderMatchPrintsOnce(t *testing.T) {
+	body := `{"data":{"attachment_id":1,"matches":[{"path":"a.c","hunk_header":"@@ -1 +1 @@ f","old_line":null,"new_line":null,"sign":null,"text":"@@ -1 +1 @@ f","before":[],"after":[]}]},"meta":{"match_count":1,"truncated":false}}`
+	_, _, out := runStub(t, body, "attachments", "grep", "1", "f", "-C", "0")
+	if n := strings.Count(out, "@@ -1 +1 @@ f"); n != 1 {
+		t.Errorf("hunk header printed %d times:\n%s", n, out)
+	}
+}

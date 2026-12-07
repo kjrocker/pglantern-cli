@@ -153,7 +153,10 @@ func renderGrepMatches(w *os.File, matches []api.GrepMatch) {
 		}
 		if m.HunkHeader != nil && *m.HunkHeader != lastHunk {
 			lastHunk = *m.HunkHeader
-			fmt.Fprintf(w, "%s:%s\n", path, lastHunk)
+			// A match on the hunk header line itself prints once, as the match.
+			if m.Text != lastHunk {
+				fmt.Fprintf(w, "%s:%s\n", path, lastHunk)
+			}
 		}
 		for _, l := range m.Before {
 			fmt.Fprintf(w, "%s-%s\n", path, l)
