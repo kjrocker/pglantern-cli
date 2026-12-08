@@ -109,3 +109,41 @@ func TestAttachmentsGrepHunkHeaderMatchPrintsOnce(t *testing.T) {
 		t.Errorf("hunk header printed %d times:\n%s", n, out)
 	}
 }
+
+const threadPatchesBody = `{"data":[
+ {"attachment_id":136688,"filename":"v2-0001-foo.patch","size":12345,"message_id":"<m@x>","sent_at":"2026-05-06T21:46:49Z","series_version":2,"series_seq":1,"format":"format-patch","subject":"Foo","file_count":3,"additions":40,"deletions":12},
+ {"attachment_id":5,"filename":"x.diff","size":1,"message_id":"<n@x>","sent_at":"2026-05-01T00:00:00Z","series_version":null,"series_seq":null,"format":"diff","subject":null,"file_count":1,"additions":1,"deletions":0}],
+ "next_cursor":"CUR","prev_cursor":null,"total":2,"total_exact":true}`
+
+func TestMessagesPatches(t *testing.T) {
+	path, query, out := runStub(t, threadPatchesBody, "messages", "patches", "<a/b@example.com>",
+		"--version", "2", "--limit", "10", "--after", "abc")
+	if !strings.HasSuffix(path, "/messages/a%2Fb@example.com/thread/patches") {
+		t.Errorf("path = %q", path)
+	}
+	for _, want := range []string{"version=2", "limit=10", "after=abc"} {
+		if !strings.Contains(query, want) {
+			t.Errorf("query %q missing %q", query, want)
+		}
+	}
+	for _, want := range []string{"VER", "SEQ", "ATTACHMENT", "FILES", "+/-", "SENT", "FILENAME",
+		"136688", "+40/-12", "v2-0001-foo.patch", "x.diff"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestMessagesPatchesDefaultsAndJSON(t *testing.T) {
+	_, query, out := runStub(t, threadPatchesBody, "messages", "patches", "a@x", "--json")
+	if query != "" || !strings.Contains(out, `"attachment_id"`) {
+		t.Errorf("query = %q out = %s", query, out)
+	}
+}
+
+func TestMessagesCommitsPath(t *testing.T) {
+	path, _, _ := runStub(t, `{"data":[]}`, "messages", "commits", "abc@example.com")
+	if !strings.HasSuffix(path, "/messages/abc@example.com/thread/commits") {
+		t.Errorf("path = %q", path)
+	}
+}

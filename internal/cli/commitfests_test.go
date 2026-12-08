@@ -103,7 +103,7 @@ func TestMessagesCommitfest(t *testing.T) {
 	  "current":{"cf_id":52,"cf_name":"2025-03","status":"needs_review","status_label":"x",
 	  "entered_at":"2025-01-20T10:15:00Z","left_at":null},"source_url":"x"}]}`
 	path, _, out := runStub(t, body, "messages", "commitfest", "abc@example.com")
-	if !strings.HasSuffix(path, "/commitfest") || !strings.Contains(path, "/messages/") {
+	if !strings.HasSuffix(path, "/thread/commitfest") || !strings.Contains(path, "/messages/") {
 		t.Errorf("path = %q", path)
 	}
 	for _, want := range []string{"4242", "needs_review", "2025-03", "Btree split heuristic"} {

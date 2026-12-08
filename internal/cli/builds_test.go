@@ -58,7 +58,7 @@ func TestMessagesBuildsLive(t *testing.T) {
 	stderr := captureStderr(t, func() {
 		path, _, out = runStub(t, buildsBody, "messages", "builds", "abc@example.com")
 	})
-	if !strings.HasSuffix(path, "/builds") {
+	if !strings.HasSuffix(path, "/thread/builds") {
 		t.Errorf("path = %q", path)
 	}
 	// One request for the one distinct topic, anonymous.

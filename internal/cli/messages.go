@@ -242,6 +242,7 @@ func newMessagesCmd() *cobra.Command {
 		newMessagesCommitfestCmd(),
 		newMessagesBuildsCmd(),
 		newMessagesPatchGrepCmd(),
+		newMessagesPatchesCmd(),
 		newMessagesRefsCmd(),
 	)
 	return cmd
@@ -297,7 +298,7 @@ func newMessagesCommitsCmd() *cobra.Command {
 		Short: "Show commits that landed from a message's thread",
 		Args:  requireArg("a message id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := messagePath(args[0], "/commits")
+			path := messagePath(args[0], "/thread/commits")
 			return getRender(cmd, path, nil, func(page api.Page[api.CommitGroup]) {
 				if len(page.Data) == 0 {
 					output.EmptyNote("no commits landed from this thread")
@@ -343,7 +344,7 @@ func newMessagesCommitfestCmd() *cobra.Command {
 		Short: "Show the commitfest patches attached to a message's thread",
 		Args:  requireArg("a message id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := messagePath(args[0], "/commitfest")
+			path := messagePath(args[0], "/thread/commitfest")
 			return getRender(cmd, path, nil, func(page api.Page[api.CfPatchSummary]) {
 				if len(page.Data) == 0 {
 					output.EmptyNote("this thread never entered a commitfest")
@@ -379,7 +380,7 @@ hackorum.dev is unreachable the linkage is printed with a note on stderr.
 holding hackorum's branch object, or null.`,
 		Args: requireArg("a message id"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := messagePath(args[0], "/builds")
+			path := messagePath(args[0], "/thread/builds")
 			body, err := getBody(cmd, path, nil)
 			if err != nil {
 				return err
@@ -570,4 +571,47 @@ func buildTopicURLs(builds []api.Build) []string {
 		}
 	}
 	return urls
+}
+
+func newMessagesPatchesCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "patches <message-id>",
+		Short: "List every patch posted to a message's thread, newest mail first",
+		Long: "List the patch attachments posted across a message's thread, newest mail\n" +
+			"first (parts within a mail in posting order), with series version/position,\n" +
+			"file count and added/deleted lines. Use it to see a thread's series before\n" +
+			"`messages patch-grep --version`. --version limits it to one series version.\n\n" +
+			"  lantern messages patches '<id@example.com>' --version 3",
+		Args: requireArg("a message id"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			q := collectQuery(cmd, "version", "limit", "after", "before")
+			return getRenderPage(cmd, messagePath(args[0], "/thread/patches"), q, func(page api.Page[api.ThreadPatchRow]) {
+				if len(page.Data) == 0 {
+					output.EmptyNote("no patches in this thread")
+					return
+				}
+				rows := make([][]string, 0, len(page.Data))
+				for _, p := range page.Data {
+					rows = append(rows, []string{
+						intCell(p.SeriesVer), intCell(p.SeriesSeq), strconv.Itoa(p.AttachmentID),
+						strconv.Itoa(p.FileCount), fmt.Sprintf("+%d/-%d", p.Additions, p.Deletions),
+						p.SentAt, output.Truncate(p.Filename, 60),
+					})
+				}
+				output.Table(os.Stdout,
+					[]string{"VER", "SEQ", "ATTACHMENT", "FILES", "+/-", "SENT", "FILENAME"}, rows)
+				output.CursorFooter(page.NextCursor)
+			})
+		},
+	}
+	cmd.Flags().Int("version", 0, "only this series version")
+	addPaginationFlags(cmd)
+	return cmd
+}
+
+func intCell(n *int) string {
+	if n == nil {
+		return "-"
+	}
+	return strconv.Itoa(*n)
 }

@@ -452,3 +452,19 @@ type PatchGrepResponse struct {
 type MessageBuildsResponse struct {
 	Data []Build `json:"data"`
 }
+
+// ThreadPatchRow is one patch attachment in GET /messages/{id}/thread/patches.
+type ThreadPatchRow struct {
+	AttachmentID int     `json:"attachment_id"`
+	Filename     string  `json:"filename"`
+	Size         int     `json:"size"`
+	MessageID    string  `json:"message_id"`
+	SentAt       string  `json:"sent_at"`
+	SeriesVer    *int    `json:"series_version"`
+	SeriesSeq    *int    `json:"series_seq"`
+	Format       string  `json:"format"`
+	Subject      *string `json:"subject"`
+	FileCount    int     `json:"file_count"`
+	Additions    int     `json:"additions"`
+	Deletions    int     `json:"deletions"`
+}

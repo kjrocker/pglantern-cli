@@ -100,6 +100,7 @@ lantern attachments patch 1234          # parsed patch summary
 lantern attachments raw 1234 > a.patch  # the patch text itself (patches only)
 lantern attachments raw 1234 --path src/a.c  # just one file's diff
 lantern attachments grep 1234 'pattern' -i -C 2 --path src/  # grep one patch
+lantern messages patches '<msgid>' [--version 3]  # a thread's patch series, newest mail first; see versions before patch-grep --version
 lantern messages patch-grep '<msgid>' 'pattern' --version 3  # grep a thread's patches
 lantern commits --q "shared_buffers" --path src/backend/access/ --major 16
 lantern commits --sort authored --dir asc      # oldest author date first
