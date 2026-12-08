@@ -436,7 +436,7 @@ type PatchGrepVersion struct {
 	Patches       []PatchGrepPatch `json:"patches"`
 }
 
-// PatchGrepResponse is /messages/:id/patches/grep.
+// PatchGrepResponse is /messages/:id/thread/patches/grep.
 type PatchGrepResponse struct {
 	Data []PatchGrepVersion `json:"data"`
 	Meta struct {

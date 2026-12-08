@@ -69,7 +69,7 @@ func TestMessagesPatchGrep(t *testing.T) {
 		path, query, out = runStub(t, patchGrepBody, "messages", "patch-grep", "<a/b@example.com>", "gone",
 			"--version", "2", "-i")
 	})
-	if !strings.Contains(path, "/messages/a%2Fb@example.com/patches/grep") {
+	if !strings.Contains(path, "/messages/a%2Fb@example.com/thread/patches/grep") {
 		t.Errorf("path = %q", path)
 	}
 	for _, want := range []string{"q=gone", "version=2", "ignore_case=true"} {

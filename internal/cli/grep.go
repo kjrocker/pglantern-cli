@@ -74,7 +74,7 @@ func newMessagesPatchGrepCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			q := collectQuery(cmd, "ignore-case", "path", "context", "limit", "version")
 			q.Set("q", args[1])
-			body, err := getBody(cmd, messagePath(args[0], "/patches/grep"), q)
+			body, err := getBody(cmd, messagePath(args[0], "/thread/patches/grep"), q)
 			if err != nil {
 				return err
 			}
