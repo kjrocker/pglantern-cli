@@ -20,6 +20,18 @@ func runSkill(t *testing.T, args ...string) string {
 	}
 	os.Stdout = w
 
+	// Drain concurrently: a pipe can be as small as one page once the user's
+	// pipe-user-pages-soft budget is spent, and the skill is far larger.
+	type result struct {
+		out string
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		out, err := readAllString(r)
+		done <- result{out, err}
+	}()
+
 	cmd := newSkillCmd()
 	cmd.SetArgs(args)
 	cmd.SetOut(os.Stderr)
@@ -27,7 +39,8 @@ func runSkill(t *testing.T, args ...string) string {
 
 	w.Close()
 	os.Stdout = orig
-	out, err := readAllString(r)
+	res := <-done
+	out, err := res.out, res.err
 	if err != nil {
 		t.Fatal(err)
 	}
