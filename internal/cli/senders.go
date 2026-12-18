@@ -79,7 +79,42 @@ func newSendersCmd() *cobra.Command {
 	addPaginationFlags(cmd)
 	addIDFlag(cmd, "fetch exactly this sender id")
 
-	cmd.AddCommand(newSendersGetCmd())
+	cmd.AddCommand(newSendersGetCmd(), newSendersRoleCmd())
+	return cmd
+}
+
+func newSendersRoleCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "role <role>",
+		Short: "List every sender holding a contributor role",
+		Long: "List every sender holding a contributor role: committer, past_committer,\n" +
+			"core_team, major_contributor, significant_contributor, past_major_contributor,\n" +
+			"past_significant_contributor, or contributor (core team, major or significant).\n" +
+			"Senders are addresses, so one person can be several rows.",
+		Example: "  lantern senders role committer --json | jq '.data[].id'",
+		Args:    requireArg("a role, e.g. committer"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			q := collectQuery(cmd, "limit", "after", "before")
+			// Unchecked: the server owns the role list, and its 422 names them all.
+			q.Set("role", args[0])
+			return getRenderPage(cmd, "/senders/role", q, func(page api.Page[api.Sender]) {
+				if len(page.Data) == 0 {
+					output.EmptyNote("no results")
+					return
+				}
+				rows := make([][]string, 0, len(page.Data))
+				for _, s := range page.Data {
+					rows = append(rows, []string{
+						strconv.Itoa(s.ID), output.Truncate(s.DisplayName, 40), s.Email,
+					})
+				}
+				output.Table(os.Stdout, []string{"ID", "NAME", "EMAIL"}, rows)
+				output.CursorFooter(page.NextCursor)
+			})
+		},
+	}
+	addPaginationFlags(cmd)
+	cmd.Flags().Lookup("limit").Usage = "page size (server default and max 1000)"
 	return cmd
 }
 

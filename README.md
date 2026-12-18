@@ -80,6 +80,7 @@ lantern search vacuum --sort sent_at --dir asc  # oldest matching first
 lantern senders --sort messages --dir desc
 lantern senders --sort first --first-from 2015-01-01 --first-to 2015-12-31
 lantern senders get 42
+lantern senders role committer          # every sender with a contributor role
 lantern threads vacuum --from 2024-01-01       # discussion threads, newest activity first
 lantern threads --sort messages --dir desc     # busiest threads first
 lantern threads --list pgsql-hackers           # threads with a message on this list (stats stay whole-thread)

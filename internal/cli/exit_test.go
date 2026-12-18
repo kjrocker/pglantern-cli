@@ -64,6 +64,7 @@ func TestArgsErrorsAreUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{"lists", "extra"},
 		{"senders", "get"},
+		{"senders", "role"},
 	} {
 		root := NewRootCmd()
 		root.SetArgs(args)

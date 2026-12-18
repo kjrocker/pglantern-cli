@@ -123,6 +123,7 @@ Start from whichever entity the question is about:
 | Most prolific senders (ranked)             | `lantern analytics top-senders -n 10 --from 2025-01-01`         |
 | Thread size distribution                   | `lantern analytics thread-sizes`                                |
 | One person + recent messages               | `lantern senders get 42`                                        |
+| Every committer (or other role) + ids      | `lantern senders role committer`                                |
 | Commits by path/author/major               | `lantern commits --path src/backend/access/ --major 16`         |
 | One commit (+ files, releases)             | `lantern commits get <sha-or-prefix>`                           |
 | Open a commit's archive page in a browser  | `lantern commits open <sha-or-prefix>`                          |
@@ -141,7 +142,8 @@ Start from whichever entity the question is about:
 | Your saved alerts (the only write surface) | `lantern watches`, `lantern watches create --type query --q …`  |
 
 Common filters on the list commands: `--from` / `--to` (ISO-8601 bounds),
-`--limit`/`-n` (server default 25, **max 100** per page), `--after` / `--before`
+`--limit`/`-n` (server default 25, **max 100** per page; `senders role` defaults to
+its max, 1000), `--after` / `--before`
 (cursors), and `--all` to follow cursors client-side (see Pagination). `threads`
 and `senders` take an optional positional query like `search`
 (`lantern threads vacuum`, `lantern senders lane`; `--q` still works as an
@@ -177,10 +179,13 @@ both. `--sender-id` is repeatable (any-of): `lantern senders get <id>` shows
 with `--sender-id 42 --q vacuum` (42's own message says vacuum), and
 `--sender-id 42 --min-patches 1` (the thread has a patch from anyone) with
 `--sender-id 42 --has-patch` (42's own message carries it).
-Contributor roles (today only `committer`, derived from git) mirror the id flags
-and are repeatable: `--sender-role` (the message's sender), `--participant-role`
+Contributor roles (`committer`, `past_committer`, `core_team`,
+`major_contributor`, `significant_contributor`, `past_major_contributor`,
+`past_significant_contributor`, or `contributor` for core team, major or
+significant) mirror the id flags and are repeatable: `--sender-role` (the message's sender), `--participant-role`
 (a sender with the role posted in the thread), `--exclude-participant-role`
-(none did). `senders get` shows `Roles`.
+(none did). `senders get` shows `Roles`; `senders role <role>` lists everyone
+holding one (addresses, so one person can be several rows).
 `commits` adds `--q` (substring over the commit message),
 `--path`, `--author`, `--major`, and its own sort pair:
 `--sort committed|authored` with `--dir asc|desc` (server default

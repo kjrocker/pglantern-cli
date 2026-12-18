@@ -150,3 +150,21 @@ func TestSendersGetShowsRoles(t *testing.T) {
 		t.Errorf("out = %q", out)
 	}
 }
+
+func TestSendersRole(t *testing.T) {
+	path, query, out := runStub(t, `{"data":[{"id":48,"email":"a@b","display_name":"Tom Lane"}],"next_cursor":null}`,
+		"senders", "role", "committer", "--limit", "1000")
+	if !strings.HasSuffix(path, "/senders/role") {
+		t.Errorf("path = %q", path)
+	}
+	got, err := url.ParseQuery(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (url.Values{"role": {"committer"}, "limit": {"1000"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("query = %v, want %v", got, want)
+	}
+	if !strings.Contains(out, "48") || !strings.Contains(out, "Tom Lane") {
+		t.Errorf("out = %q", out)
+	}
+}
